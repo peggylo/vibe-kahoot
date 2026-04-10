@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Vibe Coder Kahoot — 玩家</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Noto+Sans+TC:wght@300;400;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0a0f;
+      --card: rgba(12,12,30,0.85);
+      --border: rgba(0,240,255,0.13);
+      --cyan: #00f0ff;
+      --pink: #ff2d95;
+      --purple: #b44dff;
+      --yellow: #ffe600;
+      --green: #39ff14;
+      --text: #e2e2e2;
+      --muted: rgba(226,226,226,0.5);
+      --opt-a: #E21B3C;
+      --opt-b: #1368CE;
+      --opt-c: #C9920A;
+      --opt-d: #26890C;
+    }
+
+    html, body {
+      height: 100%; height: 100dvh;
+      background: var(--bg); color: var(--text);
+      font-family: 'Noto Sans TC', sans-serif;
+      overflow: hidden; user-select: none;
+    }
+
+    /* Grid bg */
+    body::before {
+      content: ''; position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(0,240,255,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,240,255,0.04) 1px, transparent 1px);
+      background-size: 60px 60px;
+      animation: gridDrift 40s linear infinite;
+      pointer-events: none; z-index: 0;
+    }
+    @keyframes gridDrift { to { background-position: 60px 60px; } }
+
+    .blob { position: fixed; border-radius: 50%; filter: blur(80px); pointer-events: none; z-index: 0; }
+    .blob-1 { width: 400px; height: 400px; background: var(--pink); opacity: 0.1; top: -100px; left: -80px; animation: b1 14s ease-in-out infinite; }
+    .blob-2 { width: 350px; height: 350px; background: var(--cyan); opacity: 0.1; bottom: -80px; right: -80px; animation: b2 18s ease-in-out infinite; }
+    @keyframes b1 { 0%,100% { transform: translate(0,0); } 50% { transform: translate(40px,60px); } }
+    @keyframes b2 { 0%,100% { transform: translate(0,0); } 50% { transform: translate(-40px,-40px); } }
+
+    /* Screens */
+    #app { position: relative; z-index: 1; height: 100%; height: 100dvh; }
+    .screen {
+      display: none; position: absolute; inset: 0;
+      flex-direction: column; align-items: center; justify-content: center;
+      padding: 24px; gap: 20px;
+    }
+    .screen.active { display: flex; }
+
+    .glass {
+      background: var(--card); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border); border-radius: 16px;
+    }
+
+    .btn {
+      font-family: 'Orbitron', monospace; font-weight: 700; letter-spacing: 1px;
+      padding: 16px 40px; border: none; border-radius: 12px; cursor: pointer;
+      font-size: 0.95rem; text-transform: uppercase; transition: all 0.2s;
+      touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--pink), var(--purple));
+      color: white; box-shadow: 0 0 24px rgba(255,45,149,0.4); width: 100%; max-width: 320px;
+    }
+    .btn-primary:active { transform: scale(0.97); }
+
+    /* ── JOIN ── */
+    #screen-join { text-align: center; }
+    .join-logo {
+      font-family: 'Orbitron', monospace; font-size: 1.6rem; font-weight: 900;
+      background: linear-gradient(120deg, var(--pink), var(--purple), var(--cyan));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+      letter-spacing: 2px; margin-bottom: 4px;
+    }
+    .join-sub { font-size: 0.82rem; color: var(--muted); margin-bottom: 28px; letter-spacing: 1px; }
+    .join-card { padding: 32px 28px; width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 16px; }
+    .join-label { font-family: 'Orbitron', monospace; font-size: 0.68rem; letter-spacing: 3px; color: var(--cyan); text-transform: uppercase; }
+    .join-input {
+      background: rgba(0,240,255,0.07); border: 1px solid rgba(0,240,255,0.2);
+      border-radius: 10px; padding: 14px 18px; font-size: 1.1rem; color: var(--text);
+      font-family: 'Noto Sans TC', sans-serif; outline: none; width: 100%;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .join-input:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(0,240,255,0.15); }
+    .join-input::placeholder { color: var(--muted); }
+    .join-btn {
+      background: linear-gradient(135deg, var(--pink), var(--purple));
+      color: white; box-shadow: 0 0 20px rgba(255,45,149,0.4);
+      padding: 15px; border-radius: 10px; cursor: pointer; border: none;
+      font-family: 'Orbitron', monospace; font-weight: 700; font-size: 0.9rem;
+      letter-spacing: 1px; text-transform: uppercase; transition: all 0.2s;
+      touch-action: manipulation;
+    }
+    .join-btn:active { transform: scale(0.97); box-shadow: 0 0 10px rgba(255,45,149,0.3); }
+    .join-error { font-size: 0.82rem; color: #ff6b6b; display: none; }
+
+    /* ── WAITING ── */
+    #screen-waiting { text-align: center; gap: 24px; }
+    .waiting-name {
+      font-family: 'Orbitron', monospace; font-size: 1.2rem; font-weight: 700;
+      color: var(--cyan); text-shadow: 0 0 15px rgba(0,240,255,0.6);
+    }
+    .waiting-msg { font-size: 0.9rem; color: var(--muted); line-height: 1.6; }
+    .pulse-dot {
+      width: 60px; height: 60px; border-radius: 50%;
+      background: radial-gradient(circle, var(--cyan), transparent);
+      animation: pulseDot 2s ease-in-out infinite;
+      box-shadow: 0 0 30px rgba(0,240,255,0.4);
+    }
+    @keyframes pulseDot {
+      0%,100% { transform: scale(1); opacity: 0.7; }
+      50% { transform: scale(1.3); opacity: 1; }
+    }
+
+    /* ── QUESTION ── */
+    #screen-question {
+      padding: 0; justify-content: flex-start; align-items: stretch; gap: 0;
+    }
+    .q-header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 20px; background: rgba(10,10,20,0.8);
+      backdrop-filter: blur(10px); border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .q-num-badge {
+      font-family: 'Orbitron', monospace; font-size: 0.78rem;
+      color: var(--cyan); letter-spacing: 1px;
+    }
+    .q-timer {
+      font-family: 'Orbitron', monospace; font-size: 1.6rem; font-weight: 900;
+      color: var(--cyan); text-shadow: 0 0 15px rgba(0,240,255,0.6);
+      transition: color 0.3s;
+    }
+    .q-timer.warn { color: var(--yellow); text-shadow: 0 0 15px rgba(255,230,0,0.6); }
+    .q-timer.urgent { color: var(--pink); text-shadow: 0 0 15px rgba(255,45,149,0.8); animation: timerPulse 0.5s infinite; }
+    @keyframes timerPulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+
+    .q-status { font-size: 0.75rem; color: var(--muted); }
+
+    /* Timer progress bar */
+    .q-progress { height: 4px; background: rgba(255,255,255,0.08); flex-shrink: 0; position: relative; }
+    .q-progress-fill { height: 100%; background: var(--cyan); transition: width 1s linear, background 1s; width: 100%; }
+
+    .answer-grid {
+      flex: 1; display: grid; grid-template-rows: 1fr 1fr 1fr 1fr; gap: 0;
+    }
+
+    .answer-btn {
+      display: flex; align-items: center; gap: 20px; padding: 0 28px;
+      font-size: clamp(1.1rem, 4vw, 1.4rem); font-weight: 700; color: white;
+      border: none; cursor: pointer; transition: filter 0.2s, transform 0.1s;
+      touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+      position: relative; overflow: hidden;
+    }
+    .answer-btn::after {
+      content: ''; position: absolute; inset: 0;
+      background: rgba(255,255,255,0); transition: background 0.15s;
+    }
+    .answer-btn:active::after { background: rgba(255,255,255,0.15); }
+    .answer-btn.opt-a { background: var(--opt-a); border-bottom: 2px solid rgba(0,0,0,0.2); }
+    .answer-btn.opt-b { background: var(--opt-b); border-bottom: 2px solid rgba(0,0,0,0.2); }
+    .answer-btn.opt-c { background: var(--opt-c); border-bottom: 2px solid rgba(0,0,0,0.2); }
+    .answer-btn.opt-d { background: var(--opt-d); }
+    .answer-btn:disabled { cursor: default; }
+    .answer-btn.selected { filter: brightness(1.15); outline: 4px solid white; z-index: 1; }
+    .answer-btn.dimmed { filter: brightness(0.35) saturate(0.4); }
+
+    .btn-icon {
+      font-family: 'Orbitron', monospace; font-size: 1.3rem; font-weight: 900;
+      background: rgba(0,0,0,0.25); border-radius: 8px; padding: 6px 12px;
+      flex-shrink: 0; line-height: 1;
+    }
+
+    /* ── WAITING REVEAL ── */
+    #screen-waiting-reveal { text-align: center; gap: 20px; }
+    .sent-icon { font-size: 3.5rem; animation: sentBounce 0.5s ease; }
+    @keyframes sentBounce { from { transform: scale(0.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    .sent-title {
+      font-family: 'Orbitron', monospace; font-size: 1.1rem; font-weight: 700;
+      color: var(--cyan); letter-spacing: 1px;
+    }
+    .sent-sub { font-size: 0.85rem; color: var(--muted); }
+
+    /* ── REVEAL RESULT ── */
+    #screen-result {
+      text-align: center; gap: 24px; transition: none;
+    }
+    #screen-result.correct { background: radial-gradient(ellipse at center, rgba(39,174,96,0.25) 0%, rgba(10,10,15,0) 70%); }
+    #screen-result.wrong { background: radial-gradient(ellipse at center, rgba(231,76,60,0.25) 0%, rgba(10,10,15,0) 70%); }
+
+    .result-icon {
+      font-size: 4.5rem; line-height: 1;
+      animation: resultPop 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+    @keyframes resultPop { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+    .result-title {
+      font-family: 'Orbitron', monospace; font-size: 1.8rem; font-weight: 900; letter-spacing: 1px;
+    }
+    .result-title.correct { color: #2ecc71; text-shadow: 0 0 20px rgba(46,204,113,0.7); }
+    .result-title.wrong { color: #e74c3c; text-shadow: 0 0 20px rgba(231,76,60,0.7); }
+
+    .result-score {
+      font-family: 'Orbitron', monospace; font-size: 2.5rem; font-weight: 900;
+      color: var(--yellow); text-shadow: 0 0 20px rgba(255,230,0,0.7);
+      animation: scoreCount 0.8s ease;
+    }
+    @keyframes scoreCount { from { transform: scale(0.5) translateY(20px); opacity: 0; } to { transform: scale(1) translateY(0); opacity: 1; } }
+
+    .result-correct-ans {
+      font-size: 0.9rem; color: var(--muted); background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border); border-radius: 10px; padding: 12px 20px;
+      max-width: 320px; line-height: 1.6;
+    }
+    .result-correct-ans strong { color: var(--text); }
+
+    .result-total {
+      font-family: 'Orbitron', monospace; font-size: 0.82rem;
+      color: var(--cyan); letter-spacing: 1px;
+    }
+
+    /* ── LEADERBOARD ── */
+    #screen-leaderboard { gap: 20px; text-align: center; }
+    .lb-title-sm {
+      font-family: 'Orbitron', monospace; font-size: 0.75rem; letter-spacing: 3px;
+      color: var(--yellow); text-transform: uppercase; opacity: 0.8;
+    }
+    .my-rank-display {
+      font-family: 'Orbitron', monospace; font-size: 3.5rem; font-weight: 900;
+      color: var(--yellow); text-shadow: 0 0 30px rgba(255,230,0,0.7);
+    }
+    .my-rank-label { font-size: 1.1rem; color: var(--muted); margin-top: -8px; }
+    .my-score-display {
+      font-family: 'Orbitron', monospace; font-size: 1.4rem; font-weight: 700; color: var(--cyan);
+    }
+    .lb-waiting { font-size: 0.82rem; color: var(--muted); margin-top: 8px; }
+
+    /* ── ENDED ── */
+    #screen-ended { text-align: center; gap: 24px; }
+    .ended-logo {
+      font-family: 'Orbitron', monospace; font-size: 1.4rem; font-weight: 900;
+      background: linear-gradient(120deg, var(--yellow), var(--pink), var(--cyan));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    .ended-rank-card { padding: 32px 40px; text-align: center; }
+    .ended-rank-num {
+      font-family: 'Orbitron', monospace; font-size: 4rem; font-weight: 900;
+      color: var(--yellow); text-shadow: 0 0 30px rgba(255,230,0,0.6);
+    }
+    .ended-rank-label { font-size: 1rem; color: var(--muted); margin-top: 4px; }
+    .ended-score { font-family: 'Orbitron', monospace; font-size: 1.3rem; color: var(--cyan); margin-top: 20px; }
+    .ended-msg { font-size: 0.9rem; color: var(--muted); margin-top: 8px; }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+
+  <div id="app">
+    <!-- JOIN -->
+    <div id="screen-join" class="screen active">
+      <div class="join-logo">⚡ VIBE KAHOOT</div>
+      <div class="join-sub">ENTER YOUR NAME TO JOIN</div>
+      <div class="glass join-card">
+        <div class="join-label">你的暱稱</div>
+        <input
+          id="name-input" class="join-input" type="text"
+          placeholder="e.g. 神秘玩家" maxlength="16"
+          autocomplete="off" autocorrect="off" spellcheck="false"
+        >
+        <div class="join-error" id="join-error"></div>
+        <button class="join-btn" onclick="joinGame()">加入遊戲 →</button>
+      </div>
+    </div>
+
+    <!-- WAITING FOR START -->
+    <div id="screen-waiting" class="screen">
+      <div class="pulse-dot"></div>
+      <div class="waiting-name" id="waiting-name"></div>
+      <div class="waiting-msg">等待主持人開始遊戲...<br>把主持人畫面投上螢幕就能開始！</div>
+    </div>
+
+    <!-- QUESTION -->
+    <div id="screen-question" class="screen">
+      <div class="q-header">
+        <div class="q-num-badge">Q <span id="q-num">1</span> / <span id="q-total">5</span></div>
+        <div class="q-timer" id="q-timer">20</div>
+        <div class="q-status" id="q-status">點選你的答案</div>
+      </div>
+      <div class="q-progress"><div class="q-progress-fill" id="q-progress-fill"></div></div>
+      <div class="answer-grid">
+        <button class="answer-btn opt-a" onclick="submitAnswer(0)">
+          <span class="btn-icon">A</span><span id="btn-text-0"></span>
+        </button>
+        <button class="answer-btn opt-b" onclick="submitAnswer(1)">
+          <span class="btn-icon">B</span><span id="btn-text-1"></span>
+        </button>
+        <button class="answer-btn opt-c" onclick="submitAnswer(2)">
+          <span class="btn-icon">C</span><span id="btn-text-2"></span>
+        </button>
+        <button class="answer-btn opt-d" onclick="submitAnswer(3)">
+          <span class="btn-icon">D</span><span id="btn-text-3"></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- WAITING FOR REVEAL -->
+    <div id="screen-waiting-reveal" class="screen">
+      <div class="sent-icon">📡</div>
+      <div class="sent-title">已送出！</div>
+      <div class="sent-sub">等待主持人揭曉答案...</div>
+    </div>
+
+    <!-- RESULT -->
+    <div id="screen-result" class="screen">
+      <div class="result-icon" id="result-icon"></div>
+      <div class="result-title" id="result-title"></div>
+      <div class="result-score" id="result-score"></div>
+      <div class="result-correct-ans hidden" id="result-correct-ans"></div>
+      <div class="result-total" id="result-total"></div>
+    </div>
+
+    <!-- LEADERBOARD -->
+    <div id="screen-leaderboard" class="screen">
+      <div class="lb-title-sm">LEADERBOARD</div>
+      <div class="my-rank-display">第 <span id="my-rank">—</span> 名</div>
+      <div class="my-rank-label">當前排名</div>
+      <div class="my-score-display"><span id="my-lb-score">0</span> pts</div>
+      <div class="lb-waiting">等待下一題...</div>
+    </div>
+
+    <!-- ENDED -->
+    <div id="screen-ended" class="screen">
+      <div class="ended-logo">🎉 GAME OVER</div>
+      <div class="glass ended-rank-card">
+        <div class="ended-rank-num">第 <span id="final-rank">—</span> 名</div>
+        <div class="ended-rank-label">最終排名</div>
+        <div class="ended-score"><span id="final-score">0</span> pts</div>
+      </div>
+      <div class="ended-msg">感謝參與！下次繼續加油 💪</div>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <script src="questions.js"></script>
+  <script>
+    // Parse room from URL
+    const params = new URLSearchParams(window.location.search);
+    const roomId = params.get('room') || ROOM_ID;
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    const rootRef = db.ref(roomId);
+    const gameRef = rootRef.child('game');
+    const playersRef = rootRef.child('players');
+    const answersRef = rootRef.child('answers');
+
+    // State
+    let playerId = sessionStorage.getItem('kahoot_pid') || null;
+    let playerName = sessionStorage.getItem('kahoot_name') || null;
+    let hasJoined = false;
+    let currentQ = 0;
+    let myAnswer = null;
+    let questionStartTime = 0;
+    let questionTimeLimit = 20;
+    let timerInterval = null;
+
+    // ── Utilities ──
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+    }
+
+    function genId() {
+      return Math.random().toString(36).substr(2, 9) + Date.now().toString(36);
+    }
+
+    // ── Join ──
+    document.getElementById('name-input').addEventListener('keydown', e => {
+      if (e.key === 'Enter') joinGame();
+    });
+
+    async function joinGame() {
+      const name = document.getElementById('name-input').value.trim();
+      const errEl = document.getElementById('join-error');
+
+      if (!name) {
+        errEl.textContent = '請輸入暱稱！';
+        errEl.style.display = 'block';
+        return;
+      }
+      errEl.style.display = 'none';
+
+      // Check if game is in waiting state
+      const gameSnap = await gameRef.get();
+      const gameData = gameSnap.val();
+      if (gameData && gameData.status !== 'waiting') {
+        errEl.textContent = '遊戲已開始，無法加入！';
+        errEl.style.display = 'block';
+        return;
+      }
+
+      // Create or reuse player
+      if (!playerId) {
+        playerId = genId();
+        sessionStorage.setItem('kahoot_pid', playerId);
+      }
+      playerName = name;
+      sessionStorage.setItem('kahoot_name', name);
+
+      const playerRef = playersRef.child(playerId);
+      await playerRef.set({ name, score: 0, answered: false, lastScore: 0 });
+      playerRef.onDisconnect().remove();
+
+      hasJoined = true;
+      document.getElementById('waiting-name').textContent = `👋 ${name}`;
+      showScreen('screen-waiting');
+      listenToGame();
+    }
+
+    // ── Game Listener ──
+    function listenToGame() {
+      gameRef.on('value', snap => {
+        const game = snap.val();
+        if (!game || !hasJoined) return;
+
+        currentQ = game.currentQuestion || 0;
+
+        switch (game.status) {
+          case 'waiting':
+            showScreen('screen-waiting');
+            break;
+          case 'question':
+            onQuestion(game);
+            break;
+          case 'reveal':
+            onReveal();
+            break;
+          case 'leaderboard':
+            onLeaderboard();
+            break;
+          case 'ended':
+            onEnded();
+            break;
+        }
+      });
+    }
+
+    // ── Question ──
+    function onQuestion(game) {
+      myAnswer = null;
+      questionTimeLimit = game.timeLimit || 20;
+      questionStartTime = Date.now();
+
+      const q = QUESTIONS[currentQ];
+      if (!q) return;
+
+      document.getElementById('q-num').textContent = currentQ + 1;
+      document.getElementById('q-total').textContent = QUESTIONS.length;
+      document.getElementById('q-status').textContent = '點選你的答案';
+
+      q.options.forEach((opt, i) => {
+        document.getElementById(`btn-text-${i}`).textContent = opt;
+      });
+
+      // Reset buttons
+      document.querySelectorAll('.answer-btn').forEach(btn => {
+        btn.disabled = false;
+        btn.classList.remove('selected', 'dimmed');
+      });
+
+      showScreen('screen-question');
+      startLocalTimer(questionTimeLimit);
+    }
+
+    function startLocalTimer(limit) {
+      clearInterval(timerInterval);
+      let tl = limit;
+      const timerEl = document.getElementById('q-timer');
+      const fillEl = document.getElementById('q-progress-fill');
+      timerEl.textContent = tl;
+      timerEl.className = 'q-timer';
+      fillEl.style.width = '100%';
+      fillEl.style.background = 'var(--cyan)';
+
+      timerInterval = setInterval(() => {
+        tl--;
+        timerEl.textContent = tl;
+        const pct = (tl / limit) * 100;
+        fillEl.style.width = pct + '%';
+
+        if (tl <= 5) {
+          timerEl.className = 'q-timer urgent';
+          fillEl.style.background = 'var(--pink)';
+        } else if (tl <= 10) {
+          timerEl.className = 'q-timer warn';
+          fillEl.style.background = 'var(--yellow)';
+        }
+
+        if (tl <= 0) clearInterval(timerInterval);
+      }, 1000);
+    }
+
+    // ── Submit Answer ──
+    function submitAnswer(optIdx) {
+      if (myAnswer !== null) return;
+      myAnswer = optIdx;
+      clearInterval(timerInterval);
+
+      const elapsed = Math.floor((Date.now() - questionStartTime) / 1000);
+      const timeLeft = Math.max(0, questionTimeLimit - elapsed);
+
+      // Write to Firebase
+      answersRef.child(`q${currentQ}`).child(playerId).set({
+        answer: optIdx,
+        timeLeft
+      });
+      playersRef.child(playerId).child('answered').set(true);
+
+      // UI feedback
+      document.querySelectorAll('.answer-btn').forEach((btn, i) => {
+        btn.disabled = true;
+        if (i === optIdx) btn.classList.add('selected');
+        else btn.classList.add('dimmed');
+      });
+
+      showScreen('screen-waiting-reveal');
+    }
+
+    // ── Reveal Result ──
+    async function onReveal() {
+      clearInterval(timerInterval);
+      const q = QUESTIONS[currentQ];
+      const didAnswer = myAnswer !== null;
+      const isCorrect = didAnswer && myAnswer === q.correct;
+
+      // Get my player data
+      const mySnap = await playersRef.child(playerId).get();
+      const me = mySnap.val() || {};
+      const totalScore = me.score || 0;
+      const lastScore = me.lastScore || 0;
+
+      // Compute rank
+      const allSnap = await playersRef.get();
+      const all = allSnap.val() || {};
+      const sorted = Object.values(all).sort((a, b) => (b.score||0) - (a.score||0));
+      const myRank = sorted.findIndex(p => p.name === playerName) + 1 || '?';
+
+      const screen = document.getElementById('screen-result');
+      screen.className = `screen ${isCorrect ? 'correct' : 'wrong'}`;
+
+      document.getElementById('result-icon').textContent = isCorrect ? '✅' : (didAnswer ? '❌' : '⏱️');
+
+      const titleEl = document.getElementById('result-title');
+      titleEl.textContent = isCorrect ? '答對了！' : (didAnswer ? '答錯了' : '時間到');
+      titleEl.className = `result-title ${isCorrect ? 'correct' : 'wrong'}`;
+
+      const scoreEl = document.getElementById('result-score');
+      if (isCorrect) {
+        scoreEl.textContent = `+${lastScore}`;
+        scoreEl.style.display = 'block';
+      } else {
+        scoreEl.style.display = 'none';
+      }
+
+      const ansEl = document.getElementById('result-correct-ans');
+      const letters = ['A','B','C','D'];
+      if (!isCorrect) {
+        ansEl.innerHTML = `正確答案是<br><strong>${letters[q.correct]} — ${q.options[q.correct]}</strong>`;
+        ansEl.classList.remove('hidden');
+      } else {
+        ansEl.classList.add('hidden');
+      }
+
+      document.getElementById('result-total').textContent =
+        `總分 ${totalScore.toLocaleString()} pts · 第 ${myRank} 名`;
+
+      showScreen('screen-result');
+    }
+
+    // ── Leaderboard ──
+    async function onLeaderboard() {
+      const mySnap = await playersRef.child(playerId).get();
+      const me = mySnap.val() || {};
+      const totalScore = me.score || 0;
+
+      const allSnap = await playersRef.get();
+      const all = allSnap.val() || {};
+      const sorted = Object.values(all).sort((a, b) => (b.score||0) - (a.score||0));
+      const myRank = sorted.findIndex(p => p.name === playerName) + 1 || '?';
+
+      document.getElementById('my-rank').textContent = myRank;
+      document.getElementById('my-lb-score').textContent = totalScore.toLocaleString();
+      showScreen('screen-leaderboard');
+    }
+
+    // ── Ended ──
+    async function onEnded() {
+      clearInterval(timerInterval);
+      const mySnap = await playersRef.child(playerId).get();
+      const me = mySnap.val() || {};
+      const totalScore = me.score || 0;
+
+      const allSnap = await playersRef.get();
+      const all = allSnap.val() || {};
+      const sorted = Object.values(all).sort((a, b) => (b.score||0) - (a.score||0));
+      const myRank = sorted.findIndex(p => p.name === playerName) + 1 || '?';
+
+      document.getElementById('final-rank').textContent = myRank;
+      document.getElementById('final-score').textContent = totalScore.toLocaleString();
+      showScreen('screen-ended');
+    }
+  </script>
+</body>
+</html>
